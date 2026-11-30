@@ -22,6 +22,10 @@ function secure(response: Response): Response {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     try {
+      // US-only: Cloudflare sets cf.country on every production request.
+      // Absent only off-Cloudflare (local dev/tests), where we allow.
+      const country = req.cf?.country;
+      if (country && country !== 'US') throw new HTTPError(403, 'Not available in your region');
       const configured = new URL(env.APP_ORIGIN), url = new URL(req.url);
       if (configured.origin !== env.APP_ORIGIN || (configured.protocol !== 'https:' && configured.hostname !== 'localhost')) throw new HTTPError(503,'Configure APP_ORIGIN with your HTTPS origin');
       if (url.origin !== env.APP_ORIGIN) throw new HTTPError(403,'Origin not allowed');
