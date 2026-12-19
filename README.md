@@ -132,6 +132,9 @@ In GitHub **Settings → Secrets and variables → Actions**, configure:
 - Repository secret `CLOUDFLARE_API_TOKEN`: a Cloudflare API token using the **Edit Cloudflare Workers** template, scoped to your account.
 - Repository variable `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account ID.
 - Repository variable `APP_ORIGIN`: your permanent HTTPS origin, without a trailing slash, such as `https://passkey-vault.YOUR-SUBDOMAIN.workers.dev`.
+- Optional repository variable `EXTRA_COUNTRIES`: comma-separated two-letter country codes allowed in addition to the US. For example, `DE` allows requests from Germany, not just one device. An empty or malformed list adds no countries. Clear the variable and redeploy to return to US-only access.
+
+Run **Deploy to Cloudflare** on `main` after changing the variable. For a manual Wrangler deployment, pass `--var EXTRA_COUNTRIES:DE` instead. The rule uses Cloudflare's request country, not browser headers. Local requests without country metadata still work. The same origin, sign-in, and recent authentication checks apply in every allowed country.
 
 The workflow passes `APP_ORIGIN` to Wrangler, overriding the local default without editing `wrangler.jsonc`. Choose the permanent hostname before registering production passkeys. For a custom domain, configure its routing in Cloudflare separately.
 

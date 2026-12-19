@@ -2,6 +2,7 @@ import { createPasskey, signPasskey, validateRequest, type ProviderRequest } fro
 import { verifyRegistrationResponse, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { describe,it,expect,beforeEach } from 'vitest';
 import { SELF,env,runInDurableObject,reset } from 'cloudflare:test';
+import worker from '../src/index';
 import { totp,parseAccount,toURI,base32 } from '../src/totp';
 import { encrypt,decrypt,hash,b64 } from '../src/crypto';
 import { parseSSHKey,verifySSHSignature,SSH_NAMESPACE } from '../src/ssh';
@@ -26,6 +27,32 @@ describe('TOTP and storage crypto',()=>{
 describe('OpenSSH interoperability',()=>{
   for(const fixture of fixtures){it(`verifies real ssh-keygen ${fixture.kind} signatures and rejects altered messages`,async()=>{expect(await parseSSHKey(fixture.publicKey+'\n')).toHaveProperty('id');expect(await verifySSHSignature(fixture.publicKey,fixture.message,fixture.signature)).toBe(true);expect(await verifySSHSignature(fixture.publicKey,fixture.message+'tampered',fixture.signature)).toBe(false);expect(await verifySSHSignature(fixtures[(fixtures.indexOf(fixture)+1)%fixtures.length].publicKey,fixture.message,fixture.signature)).toBe(false);});}
   it('rejects malformed signature framing and unsupported public keys',async()=>{expect(await verifySSHSignature(fixtures[0].publicKey,fixtures[0].message,'garbage')).toBe(false);await expect(parseSSHKey('ssh-dss AAAA')).rejects.toThrow();});
+});
+describe('Worker country policy',()=>{
+  const request = (country:string, extra?:string, path='status', init:RequestInit={}) =>
+    worker.fetch(new Request(origin+'/api/'+path,{...init,cf:{country}}),{...env,EXTRA_COUNTRIES:extra});
+
+  it('keeps US access and denies other countries by default',async()=>{
+    expect((await request('US')).status).toBe(200);
+    const denied=await request('DE');
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({error:'Not available in your region'});
+    expect(denied.headers.get('cache-control')).toBe('no-store');
+  });
+  it('adds only configured countries without replacing US access',async()=>{
+    for (const country of ['US','DE','CA']) expect((await request(country,'de, CA')).status).toBe(200);
+    expect((await request('FR','de, CA')).status).toBe(403);
+  });
+  it('ignores malformed lists and client-supplied country headers',async()=>{
+    for (const extra of ['', '*', 'DE,*', 'DEU', 'DE,,CA', 'DE,XX']) expect((await request('DE',extra)).status).toBe(403);
+    expect((await request('FR','DE','status',{headers:{'CF-IPCountry':'US'}})).status).toBe(403);
+  });
+  it('still requires authentication and same-origin requests',async()=>{
+    expect((await request('DE','DE','accounts')).status).toBe(401);
+    const crossOrigin=await request('DE','DE','accounts/add',{method:'POST',headers:{Origin:'https://other.example'}});
+    expect(crossOrigin.status).toBe(403);
+    expect(await crossOrigin.json()).toEqual({error:'Origin not allowed'});
+  });
 });
 describe('Worker API authorization',()=>{
   it('blocks unauthenticated vault data and cross-origin mutations',async()=>{expect((await req('accounts')).status).toBe(401);expect((await req('accounts/add',{},undefined,'https://evil.example')).status).toBe(403);const res=await req('status');expect(res.headers.get('cache-control')).toBe('no-store');expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");});
