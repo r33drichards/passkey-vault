@@ -32,7 +32,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           PROVIDER_ORIGINS: ${{ vars.PROVIDER_ORIGINS }}
-          EXTRA_COUNTRIES: ${{ vars.EXTRA_COUNTRIES }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           : "${CLOUDFLARE_API_TOKEN:?Set the CLOUDFLARE_API_TOKEN repository secret}"
@@ -40,4 +39,4 @@ jobs:
           : "${APP_ORIGIN:?Set the APP_ORIGIN repository variable}"
           node --input-type=module -e 'const value=process.env.APP_ORIGIN; const url=new URL(value); if(url.protocol!=="https:" || url.origin!==value) throw new Error("APP_ORIGIN must be an HTTPS origin without a trailing slash");'
           node --input-type=module -e 'for (const value of (process.env.PROVIDER_ORIGINS || "").split(",").filter(Boolean)) { const url = new URL(value); if (url.protocol !== "https:" || url.origin !== value) throw new Error("PROVIDER_ORIGINS must contain exact HTTPS origins"); }'
-          npx --no-install wrangler deploy --var "APP_ORIGIN:$APP_ORIGIN" --var "PROVIDER_ORIGINS:$PROVIDER_ORIGINS" --var "EXTRA_COUNTRIES:$EXTRA_COUNTRIES"
+          npx --no-install wrangler deploy --var "APP_ORIGIN:$APP_ORIGIN" --var "PROVIDER_ORIGINS:$PROVIDER_ORIGINS"

@@ -5,7 +5,7 @@ import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthen
 import { randomToken, hash, equalSecret, encrypt, decrypt, b64, unb64 } from './crypto';
 import { parseSSHKey, verifySSHSignature, SSH_NAMESPACE, type SSHKey } from './ssh';
 import { parseAccount, totp, toURI, type Account } from './totp';
-export interface Env { VAULT: DurableObjectNamespace<Vault>; ASSETS: Fetcher; APP_ORIGIN: string; VAULT_KEY: string; SETUP_KEY: string; PROVIDER_ORIGINS?: string; EXTRA_COUNTRIES?: string }
+export interface Env { VAULT: DurableObjectNamespace<Vault>; ASSETS: Fetcher; APP_ORIGIN: string; VAULT_KEY: string; SETUP_KEY: string; PROVIDER_ORIGINS?: string }
 type Credential = { id: string; publicKey: string; counter: number; transports?: WebAuthnCredential['transports']; name: string; created: number };
 type Challenge = { challenge: string; kind: 'setup'|'add'|'login'|'ssh'|'ssh-confirm'; expires: number; session?: string; name?: string; keyId?: string };
 type Session = { expires: number; verified: number };
@@ -22,13 +22,6 @@ function secure(response: Response): Response {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     try {
-      const country = req.cf?.country;
-      if (country && country !== 'US') {
-        const extra = env.EXTRA_COUNTRIES?.split(',').map(code => code.trim().toUpperCase());
-        if (typeof country !== 'string' || !extra?.every(code => /^[A-Z]{2}$/.test(code) && code !== 'XX') || !extra.includes(country)) {
-          throw new HTTPError(403, 'Not available in your region');
-        }
-      }
       const configured = new URL(env.APP_ORIGIN), url = new URL(req.url);
       if (configured.origin !== env.APP_ORIGIN || (configured.protocol !== 'https:' && configured.hostname !== 'localhost')) throw new HTTPError(503,'Configure APP_ORIGIN with your HTTPS origin');
       if (url.origin !== env.APP_ORIGIN) throw new HTTPError(403,'Origin not allowed');
